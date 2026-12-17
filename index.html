@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>橢圓曲率與漸屈線互動模擬器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    .math {
+      font-family: 'STIX Two Text', Georgia, serif;
+      font-style: italic;
+    }
+    .math-upright {
+      font-family: 'STIX Two Text', Georgia, serif;
+      font-style: normal;
+    }
+    .mono-num {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #0284c7;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #0284c7;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+    canvas {
+      touch-action: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h1 class="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
+        橢圓曲率與漸屈線互動模擬器
+      </h1>
+    </div>
+    <div class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5">
+      提示：可直接在畫布上拖曳點 <span class="math text-slate-800 font-semibold">P</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+    <!-- Canvas Area -->
+    <section class="flex-1 bg-white relative flex flex-col min-h-[420px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200">
+      <div id="canvas-container" class="flex-1 w-full h-full relative">
+        <canvas id="simCanvas" class="block w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Minimal Legend Overlay (Top-Left) -->
+        <div class="absolute top-3 left-3 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-lg px-2 py-1.5 text-xs shadow-sm flex flex-wrap gap-1">
+          <div class="flex items-center gap-1.5 px-1.5 py-0.5 text-slate-700">
+            <span class="inline-block w-3 h-0.5 bg-slate-800 rounded"></span>
+            <span>橢圓</span>
+          </div>
+          <div class="flex items-center gap-1.5 px-1.5 py-0.5 text-slate-700">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+            <span>點 <span class="math">P</span>(<span class="math">x</span>, <span class="math">y</span>)</span>
+          </div>
+          <div class="flex items-center gap-1.5 px-1.5 py-0.5 text-slate-700">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+            <span>曲率中心 <span class="math">C</span>(<span class="math">X</span>, <span class="math">Y</span>)</span>
+          </div>
+          <button type="button" data-layer="evolute" class="legend-toggle flex items-center gap-1.5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-slate-100 transition text-slate-700" title="點擊顯示或隱藏漸屈線">
+            <span class="inline-block w-3 h-0.5 border-t-2 border-dashed border-rose-500"></span>
+            <span>漸屈線</span>
+          </button>
+          <button type="button" data-layer="osculating" class="legend-toggle flex items-center gap-1.5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-slate-100 transition text-slate-700" title="點擊顯示或隱藏密切圓">
+            <span class="inline-block w-3 h-3 rounded-full border border-teal-600 bg-teal-500/15"></span>
+            <span>密切圓</span>
+          </button>
+          <button type="button" data-layer="polar" class="legend-toggle flex items-center gap-1.5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-slate-100 transition text-slate-700" title="點擊顯示或隱藏極角 θ">
+            <span class="inline-block w-3 h-0.5 bg-amber-500 rounded"></span>
+            <span>極角 <span class="math">θ</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Simplified Controls Sidebar -->
+    <aside class="w-full lg:w-72 bg-slate-50 p-4 flex flex-col gap-4 shrink-0">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
+        <!-- Semi-major axis a -->
+        <div>
+          <div class="flex justify-between items-baseline text-xs mb-1.5">
+            <label for="sliderA" class="font-medium text-slate-700">半長軸 <span class="math text-sm">a</span></label>
+            <span id="valA" class="mono-num font-semibold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">4.5</span>
+          </div>
+          <input id="sliderA" type="range" min="2.0" max="6.0" step="0.1" value="4.5" class="w-full">
+        </div>
+
+        <!-- Semi-minor axis b -->
+        <div>
+          <div class="flex justify-between items-baseline text-xs mb-1.5">
+            <label for="sliderB" class="font-medium text-slate-700">半短軸 <span class="math text-sm">b</span></label>
+            <span id="valB" class="mono-num font-semibold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">2.5</span>
+          </div>
+          <input id="sliderB" type="range" min="1.0" max="5.0" step="0.1" value="2.5" class="w-full">
+        </div>
+
+        <!-- Parameter t -->
+        <div>
+          <div class="flex justify-between items-baseline text-xs mb-1.5">
+            <label for="sliderT" class="font-medium text-slate-700">離心角 <span class="math text-sm">t</span></label>
+            <span id="valT" class="mono-num font-semibold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded">40.0°</span>
+          </div>
+          <input id="sliderT" type="range" min="0" max="360" step="0.5" value="40" class="w-full">
+        </div>
+
+        <!-- Play / Pause Animation Button -->
+        <button id="btnPlay" type="button" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white text-sm font-medium shadow-sm transition cursor-pointer">
+          <svg id="iconPlay" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v14l11-7-11-7z"/>
+          </svg>
+          <svg id="iconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+          <span id="playLabel">播放動畫</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('simCanvas');
+      const container = document.getElementById('canvas-container');
+      const ctx = canvas.getContext('2d');
+
+      // DOM elements
+      const sliderA = document.getElementById('sliderA');
+      const sliderB = document.getElementById('sliderB');
+      const sliderT = document.getElementById('sliderT');
+      const valA = document.getElementById('valA');
+      const valB = document.getElementById('valB');
+      const valT = document.getElementById('valT');
+
+      const btnPlay = document.getElementById('btnPlay');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+      const playLabel = document.getElementById('playLabel');
+
+      // Simulation State
+      const state = {
+        a: parseFloat(sliderA.value),
+        b: parseFloat(sliderB.value),
+        tDeg: parseFloat(sliderT.value),
+        playing: false,
+        dragging: false,
+        lastTime: 0,
+        layers: {
+          osculating: true,
+          evolute: false,
+          polar: false
+        }
+      };
+
+      // Viewport metrics (computed on resize/draw)
+      let viewWidth = 800;
+      let viewHeight = 600;
+      let dpr = window.devicePixelRatio || 1;
+      let originX = 400;
+      let originY = 300;
+      let scale = 40; // px per math unit
+
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        viewWidth = Math.max(200, rect.width);
+        viewHeight = Math.max(200, rect.height);
+        dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(viewWidth * dpr);
+        canvas.height = Math.round(viewHeight * dpr);
+        canvas.style.width = `${viewWidth}px`;
+        canvas.style.height = `${viewHeight}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      // Compute coordinate transform to fit ellipse + evolute cusps comfortably
+      function updateTransform() {
+        const { a, b } = state;
+        const maxAxis = Math.max(a, b);
+        const evoluteY = Math.abs(a * a - b * b) / b;
+        const evoluteX = Math.abs(a * a - b * b) / a;
+        const halfExtentX = Math.max(a * 1.35, evoluteX * 1.2, 4.5);
+        const halfExtentY = Math.max(b * 1.45, Math.min(evoluteY * 1.2, maxAxis * 2.2), 4.5);
+
+        const scaleX = (viewWidth * 0.44) / halfExtentX;
+        const scaleY = (viewHeight * 0.44) / halfExtentY;
+        scale = Math.min(scaleX, scaleY);
+        originX = viewWidth / 2;
+        originY = viewHeight / 2;
+      }
+
+      function toScreenX(x) { return originX + x * scale; }
+      function toScreenY(y) { return originY - y * scale; }
+      function toMathX(sx) { return (sx - originX) / scale; }
+      function toMathY(sy) { return (originY - sy) / scale; }
+
+      function computeGeometry(a, b, tRad) {
+        const cosT = Math.cos(tRad);
+        const sinT = Math.sin(tRad);
+        const px = a * cosT;
+        const py = b * sinT;
+
+        const denom = Math.pow(a * a * sinT * sinT + b * b * cosT * cosT, 1.5);
+        const ab = a * b;
+        const R = denom / ab;
+        const kappa = ab / denom;
+
+        const factor = a * a - b * b;
+        const cx = (factor / a) * Math.pow(cosT, 3);
+        const cy = -(factor / b) * Math.pow(sinT, 3);
+
+        let thetaRad = Math.atan2(py, px);
+        if (thetaRad < 0) thetaRad += 2 * Math.PI;
+
+        return { px, py, cx, cy, R, kappa, thetaRad, cosT, sinT };
+      }
+
+      function drawGridAndAxes() {
+        ctx.save();
+        // Determine nice tick step
+        let step = 1;
+        if (scale < 22) step = 2;
+        else if (scale < 11) step = 5;
+        else if (scale > 90) step = 0.5;
+
+        const minX = Math.floor(toMathX(0) / step) * step;
+        const maxX = Math.ceil(toMathX(viewWidth) / step) * step;
+        const minY = Math.floor(toMathY(viewHeight) / step) * step;
+        const maxY = Math.ceil(toMathY(0) / step) * step;
+
+        // Subtle grid lines
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = minX; x <= maxX; x += step) {
+          const sx = Math.round(toScreenX(x)) + 0.5;
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, viewHeight);
+        }
+        for (let y = minY; y <= maxY; y += step) {
+          const sy = Math.round(toScreenY(y)) + 0.5;
+          ctx.moveTo(0, sy);
+          ctx.lineTo(viewWidth, sy);
+        }
+        ctx.stroke();
+
+        // Axes
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(0, originY);
+        ctx.lineTo(viewWidth, originY);
+        ctx.moveTo(originX, 0);
+        ctx.lineTo(originX, viewHeight);
+        ctx.stroke();
+
+        // Axis ticks and numeric labels
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let x = minX; x <= maxX; x += step) {
+          if (Math.abs(x) < 1e-6) continue;
+          const sx = toScreenX(x);
+          if (sx < 18 || sx > viewWidth - 22) continue;
+          ctx.beginPath();
+          ctx.moveTo(sx, originY - 3);
+          ctx.lineTo(sx, originY + 3);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.stroke();
+          ctx.fillText(Number(x.toFixed(1)).toString(), sx, originY + 6);
+        }
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let y = minY; y <= maxY; y += step) {
+          if (Math.abs(y) < 1e-6) continue;
+          const sy = toScreenY(y);
+          if (sy < 18 || sy > viewHeight - 18) continue;
+          ctx.beginPath();
+          ctx.moveTo(originX - 3, sy);
+          ctx.lineTo(originX + 3, sy);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.stroke();
+          ctx.fillText(Number(y.toFixed(1)).toString(), originX - 7, sy);
+        }
+
+        // Origin label O
+        ctx.fillStyle = '#475569';
+        ctx.font = 'italic 13px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText('O', originX - 6, originY + 6);
+
+        // Axis variable labels x, y
+        ctx.fillStyle = '#334155';
+        ctx.font = 'italic 15px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('x', viewWidth - 10, originY - 6);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('y', originX + 8, 8);
+
+        ctx.restore();
+      }
+
+      function drawAuxiliaryCircle(a, b, tRad, cosT, sinT) {
+        const radius = Math.max(a, b);
+        const ax = radius * cosT;
+        const ay = radius * sinT;
+
+        ctx.save();
+        // Dashed auxiliary circle
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.35)';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(originX, originY, radius * scale, 0, 2 * Math.PI);
+        ctx.stroke();
+
+        // Projection line from auxiliary point to P
+        ctx.beginPath();
+        ctx.moveTo(toScreenX(ax), toScreenY(ay));
+        ctx.lineTo(toScreenX(a * cosT), toScreenY(b * sinT));
+        ctx.stroke();
+
+        // Radius ray for eccentric angle t
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.7)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        ctx.lineTo(toScreenX(ax), toScreenY(ay));
+        ctx.stroke();
+
+        // Eccentric angle t arc
+        const arcR = Math.min(radius * scale * 0.28, 38);
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(originX, originY, arcR, 0, -tRad, true);
+        ctx.stroke();
+
+        // Label t
+        const midT = tRad / 2;
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'italic 13px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('t', originX + (arcR + 12) * Math.cos(midT), originY - (arcR + 12) * Math.sin(midT));
+
+        // Auxiliary point dot
+        ctx.fillStyle = '#6366f1';
+        ctx.beginPath();
+        ctx.arc(toScreenX(ax), toScreenY(ay), 3.5, 0, 2 * Math.PI);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawEvolute(a, b) {
+        const factor = a * a - b * b;
+        if (Math.abs(factor) < 1e-4) return; // Circle evolute is a single point at origin
+
+        ctx.save();
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 1.75;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        const steps = 360;
+        for (let i = 0; i <= steps; i++) {
+          const ang = (i / steps) * 2 * Math.PI;
+          const x = (factor / a) * Math.pow(Math.cos(ang), 3);
+          const y = -(factor / b) * Math.pow(Math.sin(ang), 3);
+          const sx = toScreenX(x);
+          const sy = toScreenY(y);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawEllipse(a, b) {
+        ctx.save();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.25;
+        ctx.beginPath();
+        const steps = 360;
+        for (let i = 0; i <= steps; i++) {
+          const ang = (i / steps) * 2 * Math.PI;
+          const sx = toScreenX(a * Math.cos(ang));
+          const sy = toScreenY(b * Math.sin(ang));
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawOsculatingCircle(cx, cy, R) {
+        ctx.save();
+        const sx = toScreenX(cx);
+        const sy = toScreenY(cy);
+        const sr = R * scale;
+        if (sr < 12000) { // avoid canvas overflow on extreme zoom
+          ctx.fillStyle = 'rgba(13, 148, 136, 0.08)';
+          ctx.strokeStyle = '#0d9488';
+          ctx.lineWidth = 1.75;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, 2 * Math.PI);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPolarAngle(px, py, thetaRad) {
+        ctx.save();
+        const spx = toScreenX(px);
+        const spy = toScreenY(py);
+        const dist = Math.hypot(spx - originX, spy - originY);
+
+        // Ray OP
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(originX, originY);
+        ctx.lineTo(spx, spy);
+        ctx.stroke();
+
+        // Angle arc theta
+        const arcR = Math.min(dist * 0.35, 52);
+        if (arcR > 8) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.75;
+          ctx.beginPath();
+          ctx.arc(originX, originY, arcR, 0, -thetaRad, true);
+          ctx.stroke();
+
+          // Soft fill sector
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+          ctx.beginPath();
+          ctx.moveTo(originX, originY);
+          ctx.arc(originX, originY, arcR, 0, -thetaRad, true);
+          ctx.closePath();
+          ctx.fill();
+
+          // Label θ
+          const mid = thetaRad / 2;
+          ctx.fillStyle = '#b45309';
+          ctx.font = 'italic 13px "STIX Two Text", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('θ', originX + (arcR + 13) * Math.cos(mid), originY - (arcR + 13) * Math.sin(mid));
+        }
+        ctx.restore();
+      }
+
+      function drawPointAndNormal(geom) {
+        const spx = toScreenX(geom.px);
+        const spy = toScreenY(geom.py);
+        const scx = toScreenX(geom.cx);
+        const scy = toScreenY(geom.cy);
+
+        ctx.save();
+        // Segment PC (radius of curvature R)
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.moveTo(spx, spy);
+        ctx.lineTo(scx, scy);
+        ctx.stroke();
+
+        // Label R at midpoint of PC
+        const midX = (spx + scx) / 2;
+        const midY = (spy + scy) / 2;
+        const nx = -(scy - spy);
+        const ny = scx - spx;
+        const nLen = Math.hypot(nx, ny) || 1;
+        const offX = (nx / nLen) * 12;
+        const offY = (ny / nLen) * 12;
+        ctx.fillStyle = '#0f766e';
+        ctx.font = 'italic 13px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('R', midX + offX, midY + offY);
+
+        // Center of Curvature C
+        ctx.fillStyle = '#e11d48';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(scx, scy, 5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#be123c';
+        ctx.font = 'italic bold 14px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('C', scx + 8, scy + 4);
+
+        // Point P on ellipse
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.25;
+        ctx.beginPath();
+        ctx.arc(spx, spy, 6.5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0369a1';
+        ctx.font = 'italic bold 14px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('P', spx + 9, spy - 6);
+
+        ctx.restore();
+      }
+
+      function updateSliderLabels() {
+        valA.textContent = state.a.toFixed(1);
+        valB.textContent = state.b.toFixed(1);
+        valT.textContent = `${state.tDeg.toFixed(1)}°`;
+      }
+
+      function draw() {
+        updateTransform();
+        ctx.clearRect(0, 0, viewWidth, viewHeight);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+        const tRad = (state.tDeg * Math.PI) / 180;
+        const geom = computeGeometry(state.a, state.b, tRad);
+
+        drawGridAndAxes();
+        if (state.layers.osculating) drawOsculatingCircle(geom.cx, geom.cy, geom.R);
+        if (state.layers.evolute) drawEvolute(state.a, state.b);
+        drawEllipse(state.a, state.b);
+        if (state.layers.polar) drawPolarAngle(geom.px, geom.py, geom.thetaRad);
+        drawPointAndNormal(geom);
+        updateSliderLabels();
+      }
+
+      // Animation Loop
+      function animate(timestamp) {
+        if (!state.playing) return;
+        if (!state.lastTime) state.lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+        state.lastTime = timestamp;
+
+        state.tDeg = (state.tDeg + dt * 36) % 360;
+        sliderT.value = state.tDeg.toFixed(1);
+        draw();
+        requestAnimationFrame(animate);
+      }
+
+      function togglePlay(forceState) {
+        state.playing = typeof forceState === 'boolean' ? forceState : !state.playing;
+        if (state.playing) {
+          iconPlay.classList.add('hidden');
+          iconPause.classList.remove('hidden');
+          playLabel.textContent = '暫停動畫';
+          state.lastTime = 0;
+          requestAnimationFrame(animate);
+        } else {
+          iconPlay.classList.remove('hidden');
+          iconPause.classList.add('hidden');
+          playLabel.textContent = '播放動畫';
+        }
+      }
+
+      // Controls Event Listeners
+      btnPlay.addEventListener('click', () => togglePlay());
+
+      sliderA.addEventListener('input', () => {
+        state.a = parseFloat(sliderA.value);
+        draw();
+      });
+      sliderB.addEventListener('input', () => {
+        state.b = parseFloat(sliderB.value);
+        draw();
+      });
+      sliderT.addEventListener('input', () => {
+        state.tDeg = parseFloat(sliderT.value);
+        draw();
+      });
+
+      const legendButtons = document.querySelectorAll('.legend-toggle');
+      function syncLegendButtons() {
+        legendButtons.forEach(btn => {
+          const layerKey = btn.getAttribute('data-layer');
+          const isVisible = !!state.layers[layerKey];
+          btn.setAttribute('aria-pressed', String(isVisible));
+          btn.classList.toggle('opacity-40', !isVisible);
+          btn.classList.toggle('line-through', !isVisible);
+        });
+      }
+
+      legendButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const layerKey = btn.getAttribute('data-layer');
+          if (!(layerKey in state.layers)) return;
+          state.layers[layerKey] = !state.layers[layerKey];
+          syncLegendButtons();
+          draw();
+        });
+      });
+
+      syncLegendButtons();
+
+      function updateTFromPointer(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const mx = toMathX(clientX - rect.left);
+        const my = toMathY(clientY - rect.top);
+        let tRad = Math.atan2(my / state.b, mx / state.a);
+        if (tRad < 0) tRad += 2 * Math.PI;
+        state.tDeg = (tRad * 180) / Math.PI;
+        sliderT.value = state.tDeg.toFixed(1);
+        draw();
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        state.dragging = true;
+        togglePlay(false);
+        canvas.setPointerCapture(e.pointerId);
+        updateTFromPointer(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!state.dragging) return;
+        updateTFromPointer(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (state.dragging) {
+          state.dragging = false;
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
